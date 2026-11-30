@@ -62,12 +62,28 @@ LANDMARK_NAMES = [
     "pinky_tip",
 ]
 
+HAND_CONNECTIONS = [
+    (c.start, c.end) for c in vision.HandLandmarksConnections.HAND_CONNECTIONS
+]
+
 
 def mp_landmarks_to_dicts(hand_landmarks) -> list[dict]:
     return [
         {"name": LANDMARK_NAMES[i], "x": lm.x, "y": lm.y, "z": lm.z}
         for i, lm in enumerate(hand_landmarks)
     ]
+
+
+def draw_hand(frame: np.ndarray, hand_landmarks) -> None:
+    h, w = frame.shape[:2]
+    points = []
+    for lm in hand_landmarks:
+        x, y = int(lm.x * w), int(lm.y * h)
+        points.append((x, y))
+        cv2.circle(frame, (x, y), 3, (0, 255, 0), -1, lineType=cv2.LINE_AA)
+
+    for start, end in HAND_CONNECTIONS:
+        cv2.line(frame, points[start], points[end], (0, 200, 255), 2, lineType=cv2.LINE_AA)
 
 
 def make_landmarker() -> vision.HandLandmarker:
@@ -206,6 +222,7 @@ def main() -> None:
 
             if result.hand_landmarks:
                 hand = result.hand_landmarks[0]
+                draw_hand(frame, hand)
                 lm_dicts = mp_landmarks_to_dicts(hand)
                 feats = landmarks_to_features(lm_dicts).reshape(1, -1)
                 state = str(clf.predict(feats)[0])
