@@ -109,6 +109,15 @@ python train_pose.py --model knn --no-ui
 
 The live demo defaults to Linear SVM. Choose a saved model with `python runtime.py --model knn`, or show the model picker with `python runtime.py --choose-model`. Train the other models before selecting them.
 
+## Non-ML baseline classifiers
+
+The live model picker also includes two hand-written baselines:
+
+- `python runtime.py --model rule-based` classifies finger extension with fixed landmark distance ratios.
+- `python runtime.py --model image-hsv` uses a fixed HSV skin-color mask and OpenCV contour shape heuristics. It uses the hand detector only to crop the hand; it does not train a pose model.
+
+Compare the rule baseline on the labeled landmark set with `python benchmark_baselines.py`. The image baseline can be evaluated there only when the corresponding labeled `data/images/<label>/*.jpg` files are present. Images are local/ignored by Git, so fetch or recapture them before expecting image benchmark scores. Both baselines are deliberately simple and will be more sensitive to hand orientation and lighting than the trained models.
+
 Cross-validation is grouped: stills captured within 30 s of each other are near-duplicates, so they stay in the same fold. Each new still records a `captured_at` time for this; older stills fall back to the file's modified time, which resets on a fresh git checkout, so grouped CV numbers can shift slightly for teammates. This gives an honest accuracy, lower than a random split. The script then picks `min_margin`, the SVM score a gesture must beat before the runtime acts. It raises the margin until idle stills stop triggering actions, giving up at most 5 points of scroll/shaka recall. Watch the "idle stills that would trigger an action" line: each one is a false scroll or Alt+Tab. To lower it, capture more idle near-misses across several sessions.
 
 Run the offline checks after training:

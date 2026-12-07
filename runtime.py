@@ -37,13 +37,15 @@ from pose import (
     mirror_x,
     user_hand,
 )
+from baselines import image_classify, rule_classify
 
 POSE_MODEL = ROOT / "models" / "pose_classifier.joblib"
 MODEL_NAMES = ("linear-svm", "rbf-svm", "random-forest", "extra-trees",
-               "knn", "gradient-boosting", "mlp")
+               "knn", "gradient-boosting", "mlp", "rule-based", "image-hsv")
 MODEL_COLORS = {"linear-svm": "#2563eb", "rbf-svm": "#7c3aed",
                 "random-forest": "#059669", "extra-trees": "#d97706",
-                "knn": "#0891b2", "gradient-boosting": "#db2777", "mlp": "#4f46e5"}
+                "knn": "#0891b2", "gradient-boosting": "#db2777", "mlp": "#4f46e5",
+                "rule-based": "#475569", "image-hsv": "#b45309"}
 
 # Scroll feel. Positions are in image-height units (0..1).
 DEAD_ZONE = 0.008  # fingertip must move this far from where it last scrolled; hides jitter
@@ -228,7 +230,7 @@ def run_session(args, model_name: str) -> bool:
             "  System Settings > Privacy & Security > Accessibility: enable your terminal/Python, then restart it."
         )
 
-    clf, min_margin = load_pose_classifier(model_name)
+    clf, min_margin = (None, 0.0) if model_name in {"rule-based", "image-hsv"} else load_pose_classifier(model_name)
     landmarker = make_landmarker(num_hands=2)
     mouse = MouseController()
     keyboard = KeyboardController()
@@ -286,7 +288,12 @@ def run_session(args, model_name: str) -> bool:
             # Paused feeds idle, so a pose must re-hold after resume before it acts.
             if pts is not None and not toggle.paused:
                 model_pts = mirror_x(pts) if side == "Left" else pts  # model is trained on right hands
-                raw = classify(clf, landmarks_to_features(model_pts).reshape(1, -1), min_margin)
+                if model_name == "rule-based":
+                    raw = rule_classify(model_pts)
+                elif model_name == "image-hsv":
+                    raw = image_classify(frame, hand)
+                else:
+                    raw = classify(clf, landmarks_to_features(model_pts).reshape(1, -1), min_margin)
                 if raw not in ACTIONS:
                     raw = "idle"
             state = debouncer.update(raw)
